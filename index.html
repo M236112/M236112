@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mountain Racer - Hill Climb Racing Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Roboto', sans-serif;
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%);
+        }
+        
+        .game-title {
+            font-family: 'Press Start 2P', cursive;
+            text-shadow: 3px 3px 0px rgba(0,0,0,0.3);
+        }
+        
+        .stat-box {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 3px solid #333;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        .btn-game {
+            transition: all 0.2s;
+            box-shadow: 0 4px 0 #2563eb;
+        }
+        
+        .btn-game:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #2563eb;
+        }
+        
+        .btn-game:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #2563eb;
+        }
+        
+        .coin-icon {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #FFD700 0%, #FFA500 100%);
+            border-radius: 50%;
+            border: 2px solid #DAA520;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);
+        }
+        
+        .fuel-bar {
+            transition: width 0.3s ease;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .pulse {
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-900">
+    <!-- Top Ad Banner -->
+    <div class="w-full bg-gray-800 flex justify-center items-center" style="height: 90px;">
+        <div class="text-center">
+            <!-- Google AdSense Banner Ad -->
+            <ins class="adsbygoogle"
+                 style="display:inline-block;width:728px;height:90px"
+                 data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+                 data-ad-slot="XXXXXXXXXX"></ins>
+            <script>
+                (adsbygoogle = window.adsbygoogle || []).push({});
+            </script>
+            <!-- Placeholder for demo -->
+            <div class="bg-gray-700 text-gray-400 flex items-center justify-center" style="width:728px;height:90px;max-width:100%;">
+                <span class="text-sm">AdSense Banner (728x90)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div class="relative">
+        <!-- Game Canvas -->
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- HUD Overlay -->
+        <div class="absolute top-4 left-4 right-4 pointer-events-none z-10">
+            <div class="flex justify-between items-start flex-wrap gap-4">
+                <!-- Left Stats -->
+                <div class="stat-box rounded-lg p-3 pointer-events-auto">
+                    <div class="flex items-center gap-3 mb-2">
+                        <div class="text-2xl font-bold text-blue-600">🏔️</div>
+                        <div>
+                            <div class="text-xs text-gray-600 uppercase">Distance</div>
+                            <div class="text-xl font-bold text-gray-800" id="distance">0m</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="coin-icon"></div>
+                        <div>
+                            <div class="text-xs text-gray-600 uppercase">Coins</div>
+                            <div class="text-xl font-bold text-yellow-600" id="coins">0</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Right Stats - Fuel -->
+                <div class="stat-box rounded-lg p-3 pointer-events-auto" style="min-width: 200px;">
+                    <div class="flex items-center gap-2 mb-2">
+                        <div class="text-xl">⛽</div>
+                        <div class="text-xs text-gray-600 uppercase font-bold">Fuel</div>
+                    </div>
+                    <div class="w-full bg-gray-300 rounded-full h-6 overflow-hidden border-2 border-gray-400">
+                        <div id="fuelBar" class="fuel-bar bg-gradient-to-r from-green-500 to-green-400 h-full rounded-full" style="width: 100%;"></div>
+                    </div>
+                    <div class="text-right text-xs text-gray-600 mt-1" id="fuelPercent">100%</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Controls Info -->
+        <div class="absolute bottom-4 left-4 stat-box rounded-lg p-3 text-xs pointer-events-none z-10">
+            <div class="font-bold mb-1 text-gray-800">Controls:</div>
+            <div class="text-gray-600">↑ Gas | ↓ Brake | ← → Tilt</div>
+        </div>
+        
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="hidden absolute inset-0 bg-black bg-opacity-80 flex items-center justify-center z-20">
+            <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 text-center">
+                <h2 class="game-title text-3xl text-red-600 mb-4">GAME OVER</h2>
+                
+                <div class="bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg p-6 mb-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-sm opacity-80">Distance</div>
+                            <div class="text-2xl font-bold" id="finalDistance">0m</div>
+                        </div>
+                        <div>
+                            <div class="text-sm opacity-80">Coins</div>
+                            <div class="text-2xl font-bold" id="finalCoins">0</div>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-white border-opacity-30">
+                        <div class="text-sm opacity-80">Total Score</div>
+                        <div class="text-3xl font-bold" id="finalScore">0</div>
+                    </div>
+                </div>
+                
+                <!-- AdSense Display Ad -->
+                <div class="mb-6 flex justify-center">
+                    <ins class="adsbygoogle"
+                         style="display:inline-block;width:300px;height:250px"
+                         data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+                         data-ad-slot="XXXXXXXXXX"></ins>
+                    <script>
+                        (adsbygoogle = window.adsbygoogle || []).push({});
+                    </script>
+                    <!-- Placeholder for demo -->
+                    <div class="bg-gray-200 text-gray-500 flex items-center justify-center" style="width:300px;height:250px;">
+                        <span class="text-sm">AdSense Display (300x250)</span>
+                    </div>
+                </div>
+                
+                <button id="restartBtn" class="btn-game bg-blue-500 hover:bg-blue-600 text-white font-bold py-4 px-8 rounded-lg text-xl pointer-events-auto">
+                    🔄 PLAY AGAIN
+                </button>
+            </div>
+        </div>
+        
+        <!-- Start Screen -->
+        <div id="startScreen" class="absolute inset-0 bg-gradient-to-b from-blue-500 to-purple-600 flex items-center justify-center z-30">
+            <div class="text-center text-white px-4">
+                <h1 class="game-title text-5xl md:text-6xl mb-4 text-yellow-300">MOUNTAIN<br>RACER</h1>
+                <p class="text-xl mb-8 opacity-90">Conquer the Hills!</p>
+                <button id="startBtn" class="btn-game bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-4 px-12 rounded-lg text-2xl pointer-events-auto">
+                    🏁 START GAME
+                </button>
+                <div class="mt-8 text-sm opacity-75">
+                    <p>Use Arrow Keys to Control</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar Ad (Desktop) -->
+    <div class="hidden lg:block fixed right-4 top-1/2 transform -translate-y-1/2 z-10">
+        <ins class="adsbygoogle"
+             style="display:inline-block;width:160px;height:600px"
+             data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
+             data-ad-slot="XXXXXXXXXX"></ins>
+        <script>
+            (adsbygoogle = window.adsbygoogle || []).push({});
+        </script>
+        <!-- Placeholder for demo -->
+        <div class="bg-gray-800 text-gray-400 flex items-center justify-center" style="width:160px;height:600px;">
+            <span class="text-xs text-center">AdSense<br>Sidebar<br>(160x600)</span>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
